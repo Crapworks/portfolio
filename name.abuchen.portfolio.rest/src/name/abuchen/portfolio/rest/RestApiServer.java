@@ -54,20 +54,32 @@ public class RestApiServer
     private final int port;
     private final Predicate<String> tokenValidator;
     private final Router router;
+    private final InetAddress bindAddress;
+    private final Set<String> allowedHosts;
+    private final Set<String> allowedOrigins;
 
     private HttpServer server;
     private ExecutorService executor;
 
     public RestApiServer(int port, Predicate<String> tokenValidator, Router router)
     {
+        this(port, tokenValidator, router, InetAddress.getLoopbackAddress(), Set.of(), Set.of());
+    }
+
+    public RestApiServer(int port, Predicate<String> tokenValidator, Router router, InetAddress bindAddress,
+                    Set<String> allowedHosts, Set<String> allowedOrigins)
+    {
         this.port = port;
         this.tokenValidator = tokenValidator;
         this.router = router;
+        this.bindAddress = bindAddress;
+        this.allowedHosts = allowedHosts;
+        this.allowedOrigins = allowedOrigins;
     }
 
     public void start() throws IOException
     {
-        server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
+        server = HttpServer.create(new InetSocketAddress(bindAddress, port), 0);
         server.createContext("/", this::dispatch); //$NON-NLS-1$
         executor = Executors.newFixedThreadPool(2);
         server.setExecutor(executor);
@@ -153,11 +165,30 @@ public class RestApiServer
     private void checkHost(HttpExchange exchange)
     {
         var host = exchange.getRequestHeaders().getFirst("Host"); //$NON-NLS-1$
-        if (host == null || !isLoopbackAuthority(host))
+        if (host == null)
             throw ApiException.forbiddenHost();
+
+        if (bindAddress.isLoopbackAddress())
+        {
+            // loopback-bound server: unchanged, only literal loopback authorities
+            if (!isLoopbackAuthority(host))
+                throw ApiException.forbiddenHost();
+        }
+        else if (!allowedHosts.isEmpty())
+        {
+            // reverse-proxy mode: the configured front-door hosts, plus loopback
+            // for local health checks. Fail closed: an empty allow-list is refused.
+            var name = hostName(host);
+            if (!isLoopbackAuthority(host) && !allowedHosts.contains(name))
+                throw ApiException.forbiddenHost();
+        }
+        else
+        {
+            throw ApiException.forbiddenHost();
+        }
     }
 
-    private static boolean isLoopbackAuthority(String host)
+    private static String hostName(String host)
     {
         var name = host;
 
@@ -166,7 +197,7 @@ public class RestApiServer
             // IPv6 literal, e.g. [::1]:5712
             var end = name.indexOf(']');
             if (end < 0)
-                return false;
+                return host;
             name = name.substring(1, end);
         }
         else
@@ -175,6 +206,13 @@ public class RestApiServer
             if (colon >= 0)
                 name = name.substring(0, colon);
         }
+
+        return name;
+    }
+
+    private static boolean isLoopbackAuthority(String host)
+    {
+        var name = hostName(host);
 
         // the port is deliberately not checked: an attacker cannot get a browser
         // to send a loopback host name for a page served from their domain
@@ -187,8 +225,12 @@ public class RestApiServer
 
     private void checkOrigin(HttpExchange exchange)
     {
-        if (exchange.getRequestHeaders().getFirst("Origin") != null) //$NON-NLS-1$
-            throw ApiException.forbiddenOrigin();
+        var origin = exchange.getRequestHeaders().getFirst("Origin"); //$NON-NLS-1$
+        if (origin == null)
+            return;
+        if (allowedOrigins.contains(origin))
+            return;
+        throw ApiException.forbiddenOrigin();
     }
 
     /**
