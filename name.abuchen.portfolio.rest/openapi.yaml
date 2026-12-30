@@ -1304,6 +1304,317 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/files/{file}/instruments/{uuid}/prices:
+    parameters:
+      - $ref: "#/components/parameters/File"
+      - $ref: "#/components/parameters/Uuid"
+    get:
+      operationId: listInstrumentPrices
+      tags: [Instruments]
+      summary: List the instrument's stored price history
+      responses:
+        "200":
+          description: The price history, ascending by date
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [date, value, currency]
+                      properties:
+                        date:
+                          type: string
+                          format: date
+                        value:
+                          type: number
+                          description: The quote value in the instrument's currency.
+                        currency:
+                          type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/files/{file}/performance/series:
+    parameters:
+      - $ref: "#/components/parameters/File"
+    get:
+      operationId: listPerformanceSeries
+      tags: [Performance]
+      summary: The portfolio's daily performance series
+      description: |
+        The valuation dates, the accumulated time-weighted return and the total
+        value at each date, as three parallel arrays a chart can draw directly.
+      parameters:
+        - name: openingDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: closingDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/ReportingCurrency"
+      responses:
+        "200":
+          description: Three parallel arrays
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reportingCurrency, dates, accumulatedPercentage, totals]
+                properties:
+                  reportingCurrency:
+                    type: string
+                  dates:
+                    type: array
+                    items:
+                      type: string
+                      format: date
+                  accumulatedPercentage:
+                    type: array
+                    items:
+                      type: number
+                  totals:
+                    type: array
+                    items:
+                      type: number
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/files/{file}/transactions:
+    parameters:
+      - $ref: "#/components/parameters/File"
+    get:
+      operationId: listTransactions
+      tags: [Transactions]
+      summary: The file's transactions, most recent first
+      description: |
+        Account and portfolio transactions merged, most recent first. The type
+        is a lower-kebab wire value (e.g. "buy", "deposit", "transfer-in").
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+      responses:
+        "200":
+          description: The transactions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [date, type, amount]
+                      properties:
+                        date:
+                          type: string
+                          format: date
+                        type:
+                          type: string
+                          description: The lower-kebab transaction type.
+                        amount:
+                          $ref: "#/components/schemas/MonetaryValue"
+                        instrumentUuid:
+                          type: string
+                        accountUuid:
+                          type: string
+                          description: The cash account, for account transactions.
+                        shares:
+                          type: number
+                        note:
+                          type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/files/{file}/taxonomies:
+    parameters:
+      - $ref: "#/components/parameters/File"
+    get:
+      operationId: listTaxonomies
+      tags: [Taxonomies]
+      summary: List the file's taxonomies and their classifications
+      responses:
+        "200":
+          description: The taxonomies and their classification trees
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, classifications]
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        classifications:
+                          type: array
+                          items:
+                            type: object
+                            required: [id, name]
+                            properties:
+                              id:
+                                type: string
+                              name:
+                                type: string
+                              parentId:
+                                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/files/{file}/performance/chart:
+    parameters:
+      - $ref: "#/components/parameters/File"
+    get:
+      operationId: listPerformanceChart
+      tags: [Performance]
+      summary: One or more performance series over a shared interval
+      description: |
+        A chart can draw several series at once — the whole portfolio, an
+        instrument, a portfolio, an account or a classification group. `series`
+        is a comma-separated list of descriptors (`client`, `security:<uuid>`,
+        `portfolio:<uuid>`, `account:<uuid>`,
+        `classification:<taxonomyId>:<classificationId>`); without it the
+        endpoint answers the whole portfolio.
+      parameters:
+        - name: series
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: openingDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: closingDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/ReportingCurrency"
+      responses:
+        "200":
+          description: The series
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reportingCurrency, series]
+                properties:
+                  reportingCurrency:
+                    type: string
+                  series:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, label, dates, accumulatedPercentage, totals]
+                      properties:
+                        id:
+                          type: string
+                        label:
+                          type: string
+                        dates:
+                          type: array
+                          items:
+                            type: string
+                            format: date
+                        accumulatedPercentage:
+                          type: array
+                          items:
+                            type: number
+                        totals:
+                          type: array
+                          items:
+                            type: number
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2422,6 +2733,10 @@ components:
             - invalid-type
             - invalid-value
             - invalid-range
+            - invalid-limit
+            - invalid-series
+            - unknown-series
+            - unknown-classification
             - too-long
             - unknown-field
             - unknown-parameter

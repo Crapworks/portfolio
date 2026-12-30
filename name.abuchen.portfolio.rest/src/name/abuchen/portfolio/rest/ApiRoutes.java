@@ -18,13 +18,18 @@ import name.abuchen.portfolio.rest.internal.InstrumentChangeLog;
 import name.abuchen.portfolio.rest.internal.InstrumentPerformanceHandler;
 import name.abuchen.portfolio.rest.internal.OpenApiHandler;
 import name.abuchen.portfolio.rest.internal.PairingHandler;
+import name.abuchen.portfolio.rest.internal.PerformanceChartHandler;
 import name.abuchen.portfolio.rest.internal.PerformanceHandler;
+import name.abuchen.portfolio.rest.internal.PerformanceSeriesHandler;
 import name.abuchen.portfolio.rest.internal.PortfoliosHandler;
+import name.abuchen.portfolio.rest.internal.PricesHandler;
 import name.abuchen.portfolio.rest.internal.Request;
 import name.abuchen.portfolio.rest.internal.Response;
 import name.abuchen.portfolio.rest.internal.Router;
 import name.abuchen.portfolio.rest.internal.SecuritiesHandler;
+import name.abuchen.portfolio.rest.internal.TaxonomiesHandler;
 import name.abuchen.portfolio.rest.internal.TradesHandler;
+import name.abuchen.portfolio.rest.internal.TransactionsHandler;
 import name.abuchen.portfolio.rest.internal.VersionHandler;
 import name.abuchen.portfolio.rest.internal.mcp.McpEndpoint;
 import name.abuchen.portfolio.rest.spi.HostApplication;
@@ -97,6 +102,8 @@ public final class ApiRoutes
                             InstrumentChangeLog.recordDeletion(file.getLabel(), name);
                             return Response.noContent();
                         }));
+        router.add("GET", "/v1/files/{file}/instruments/{uuid}/prices", read(resolver, host, //$NON-NLS-1$ //$NON-NLS-2$
+                        (client, req) -> Response.json(200, PricesHandler.list(client, req.pathParam("uuid"))))); //$NON-NLS-1$
 
         router.add("GET", "/v1/files/{file}/cash-accounts", read(resolver, host, //$NON-NLS-1$ //$NON-NLS-2$
                         (client, req) -> Response.json(200, AccountsHandler.list(client))));
@@ -107,6 +114,9 @@ public final class ApiRoutes
                         (client, req) -> Response.json(200, PortfoliosHandler.list(client))));
         router.add("GET", "/v1/files/{file}/investment-accounts/{uuid}", read(resolver, host, //$NON-NLS-1$ //$NON-NLS-2$
                         (client, req) -> Response.json(200, PortfoliosHandler.get(client, req.pathParam("uuid"))))); //$NON-NLS-1$
+
+        router.add("GET", "/v1/files/{file}/taxonomies", read(resolver, host, //$NON-NLS-1$ //$NON-NLS-2$
+                        (client, req) -> Response.json(200, TaxonomiesHandler.list(client)))); //$NON-NLS-1$
 
         router.add("GET", "/v1/files/{file}/holdings", calc(resolver, host, //$NON-NLS-1$ //$NON-NLS-2$
                         (context, req) -> Response.json(200, HoldingsHandler.list(context.client(), context.factory(),
@@ -119,6 +129,16 @@ public final class ApiRoutes
                                         req.queryParam("closingDate"), req.queryParam("reportingCurrency"), //$NON-NLS-1$ //$NON-NLS-2$
                                         req.queryParam("costMethod")))), //$NON-NLS-1$
                         "openingDate", "closingDate", "reportingCurrency", "costMethod"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+        router.add("GET", "/v1/files/{file}/performance/series", calc(resolver, host, //$NON-NLS-1$ //$NON-NLS-2$
+                        (context, req) -> Response.json(200, PerformanceSeriesHandler.list(context.client(),
+                                        context.factory(), req.queryParam("openingDate"), //$NON-NLS-1$
+                                        req.queryParam("closingDate"), req.queryParam("reportingCurrency")))), //$NON-NLS-1$ //$NON-NLS-2$
+                        "openingDate", "closingDate", "reportingCurrency"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        router.add("GET", "/v1/files/{file}/performance/chart", calc(resolver, host, //$NON-NLS-1$ //$NON-NLS-2$
+                        (context, req) -> Response.json(200, PerformanceChartHandler.list(context.client(),
+                                        context.factory(), req.queryParam("series"), req.queryParam("openingDate"), //$NON-NLS-1$
+                                        req.queryParam("closingDate"), req.queryParam("reportingCurrency")))), //$NON-NLS-1$ //$NON-NLS-2$
+                        "series", "openingDate", "closingDate", "reportingCurrency"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
 
         // the performance report broken down by instrument. Five segments like
         // /files/{file}/instruments/{uuid}, but segment 4 is a literal in both
@@ -152,6 +172,11 @@ public final class ApiRoutes
                                         req.queryParam("grouping"), req.queryParam("costMethod"), //$NON-NLS-1$ //$NON-NLS-2$
                                         req.queryParam("taxesAndFees"), req.queryParam("reportingCurrency")))), //$NON-NLS-1$ //$NON-NLS-2$
                         TRADE_PARAMS);
+
+        router.add("GET", "/v1/files/{file}/transactions", read(resolver, host, //$NON-NLS-1$ //$NON-NLS-2$
+                        (client, req) -> Response.json(200, TransactionsHandler.list(client, req.queryParam("from"), //$NON-NLS-1$
+                                        req.queryParam("to"), req.queryParam("limit")))), //$NON-NLS-1$ //$NON-NLS-2$
+                        "from", "to", "limit"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 
         return router;
     }
