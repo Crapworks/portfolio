@@ -1799,6 +1799,9 @@ components:
             ISO 4217 currency code, or `null` for a currency-less instrument such
             as an index or a CPI series. The key is **always present** (hence
             `required`); only its value may be null.
+        retired:
+          type: boolean
+          description: Whether the instrument is retired (inactive).
         isin:
           type: string
           description: Omitted when not set.
@@ -2009,6 +2012,12 @@ components:
             `GET .../cash-accounts/{uuid}` (type `cash-account`) for master data.
         name:
           type: string
+        retired:
+          type: boolean
+          description: Whether the instrument or account is retired (inactive).
+        assetClass:
+          type: string
+          description: The top-level classification (asset class) the vehicle is assigned to in the first taxonomy. Omitted when unassigned.
         shares:
           type: number
           description: The number of shares held. Instruments only.
@@ -2016,6 +2025,10 @@ components:
           allOf:
             - $ref: "#/components/schemas/Price"
           description: Instruments only.
+        purchaseValue:
+          allOf:
+            - $ref: "#/components/schemas/MonetaryValue"
+          description: The FIFO purchase value (cost basis) in the reporting currency. Instruments only.
         valuation:
           allOf:
             - $ref: "#/components/schemas/MonetaryValue"

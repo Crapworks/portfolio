@@ -5,6 +5,8 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Function;
 
 import com.google.gson.JsonArray;
@@ -19,12 +21,15 @@ import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.CostMethod;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.TaxesAndFees;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.rest.FileAccessRegistry.FileAccess;
 import name.abuchen.portfolio.rest.spi.OpenFile;
 import name.abuchen.portfolio.snapshot.AssetPosition;
 import name.abuchen.portfolio.snapshot.ClientPerformanceSnapshot;
+import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceSnapshot;
+import name.abuchen.portfolio.util.Interval;
 import name.abuchen.portfolio.snapshot.ClientPerformanceSnapshot.CategoryType;
 import name.abuchen.portfolio.snapshot.ClientSnapshot;
 import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceRecord;
@@ -73,6 +78,7 @@ public final class EntityJson
         json.addProperty("uuid", security.getUUID()); //$NON-NLS-1$
         json.addProperty("name", security.getName()); //$NON-NLS-1$
         json.addProperty("currencyCode", security.getCurrencyCode()); //$NON-NLS-1$
+        json.addProperty("retired", security.isRetired()); //$NON-NLS-1$
         if (security.getIsin() != null)
             json.addProperty("isin", security.getIsin()); //$NON-NLS-1$
         if (security.getWkn() != null)
@@ -154,9 +160,11 @@ public final class EntityJson
      * The statement of assets: every holding - securities and cash accounts
      * uniformly - valued at the snapshot date in the reporting currency.
      */
-    public static JsonObject toJson(ClientSnapshot snapshot, String reportingCurrency)
+    public static JsonObject toJson(Client client, ClientSnapshot snapshot, String reportingCurrency)
     {
         var total = snapshot.getMonetaryAssets();
+        var assetClasses = AssetClasses.byVehicle(client);
+        var costByUuid = costBySecurityUuid(client, snapshot);
 
         var json = new JsonObject();
         json.addProperty("date", snapshot.getTime().toString()); //$NON-NLS-1$
@@ -166,12 +174,23 @@ public final class EntityJson
         var items = new JsonArray();
         snapshot.getAssetPositions() //
                         .sorted(new AssetPosition.ByDescription()) //
-                        .forEach(position -> items.add(toJson(position, total)));
+                        .forEach(position -> items.add(toJson(position, total, assetClasses, costByUuid)));
         json.add("items", items); //$NON-NLS-1$
         return json;
     }
 
-    private static JsonObject toJson(AssetPosition position, Money totalAssets)
+    private static Map<String, Money> costBySecurityUuid(Client client, ClientSnapshot snapshot)
+    {
+        var performance = LazySecurityPerformanceSnapshot.createUncapped(client, snapshot.getCurrencyConverter(),
+                        Interval.of(LocalDate.of(1900, 1, 1), snapshot.getTime()));
+        var cost = new HashMap<String, Money>();
+        for (var record : performance.getRecords())
+            cost.put(record.getSecurity().getUUID(), record.getCost(CostMethod.FIFO, TaxesAndFees.INCLUDED));
+        return cost;
+    }
+
+    private static JsonObject toJson(AssetPosition position, Money totalAssets, Map<String, String> assetClasses,
+                    Map<String, Money> costByUuid)
     {
         var security = position.getSecurity();
         var vehicle = position.getInvestmentVehicle();
@@ -180,6 +199,11 @@ public final class EntityJson
         json.addProperty("type", security != null ? "instrument" : "cash-account"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
         json.addProperty("uuid", vehicle.getUUID()); //$NON-NLS-1$
         json.addProperty("name", vehicle.getName()); //$NON-NLS-1$
+        json.addProperty("retired", vehicle.isRetired()); //$NON-NLS-1$
+
+        var assetClass = assetClasses.get(vehicle.getUUID());
+        if (assetClass != null)
+            json.addProperty("assetClass", assetClass); //$NON-NLS-1$
 
         if (security != null)
         {
@@ -197,6 +221,10 @@ public final class EntityJson
             if (securityPrice.getDate() != null)
                 price.addProperty("date", securityPrice.getDate().toString()); //$NON-NLS-1$
             json.add("price", price); //$NON-NLS-1$
+
+            var cost = costByUuid.get(vehicle.getUUID());
+            if (cost != null)
+                json.add("purchaseValue", toJson(cost)); //$NON-NLS-1$
         }
 
         json.add("valuation", toJson(position.getValuation())); //$NON-NLS-1$
