@@ -1,0 +1,11 @@
+{
+	"port": 5712,
+	"token": "change-me",
+	"dataDirectory": "./data",
+	"files": [
+		{
+			"path": "/data/portfolio.xml",
+			"alias": "main"
+		}
+	]
+}
