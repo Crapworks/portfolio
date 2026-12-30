@@ -1,0 +1,14 @@
+{
+	"bind": "127.0.0.1",
+	"port": 5712,
+	"token": "change-me",
+	"dataDirectory": "./data",
+	"allowedHosts": [],
+	"allowedOrigins": [],
+	"files": [
+		{
+			"path": "/data/portfolio.xml",
+			"alias": "main"
+		}
+	]
+}
